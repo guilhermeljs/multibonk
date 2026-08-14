@@ -1,4 +1,4 @@
-﻿using Multibonk.Networking.Comms.Base.Packet.Multibonk.Networking.Comms.Base.Packet;
+using Multibonk.Networking.Comms.Base.Packet.Multibonk.Networking.Comms.Base.Packet;
 using Multibonk.Networking.Comms.Base;
 using Multibonk.Networking.Comms.Packet.Base.Multibonk.Networking.Comms;
 using Multibonk.Networking.Lobby;
@@ -26,7 +26,10 @@ namespace Multibonk.Networking.Comms.Server.Handlers
         {
             var packet = new PlayerMovePacket(msg);
 
-            var playerId = _lobbyContext.GetPlayer(conn).UUID;
+            var player = _lobbyContext.GetPlayer(conn);
+            if (player == null) return;
+
+            var playerId = player.UUID;
 
             GameDispatcher.Enqueue(() =>
             {
@@ -38,9 +41,9 @@ namespace Multibonk.Networking.Comms.Server.Handlers
                 }
             });
 
-            foreach (var player in _lobbyContext.GetPlayers())
+            foreach (var otherPlayer in _lobbyContext.GetPlayers())
             {
-                if (player.Connection == null || player.UUID == playerId)
+                if (otherPlayer.Connection == null || otherPlayer.UUID == playerId)
                     continue;
 
                 var sendPacket = new SendPlayerMovedPacket(
@@ -48,7 +51,7 @@ namespace Multibonk.Networking.Comms.Server.Handlers
                     packet.Position
                 );
 
-                player.Connection.EnqueuePacket(sendPacket);
+                otherPlayer.Connection.EnqueuePacket(sendPacket);
             }
 
         }

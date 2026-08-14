@@ -1,4 +1,4 @@
-﻿using Multibonk.Networking.Comms.Base;
+using Multibonk.Networking.Comms.Base;
 using Multibonk.Networking.Comms.Packet.Base.Multibonk.Networking.Comms;
 using Multibonk.Networking.Comms.Server.Handlers;
 
@@ -40,7 +40,7 @@ namespace Multibonk.Networking.Comms.Server.Protocols
 
         public void HandleClose(Connection connection)
         {
-            OnClientConnected?.Invoke(connection);
+            OnClientDisconnected?.Invoke(connection);
         }
 
         public void HandleConnect(Connection connection)

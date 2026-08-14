@@ -1,4 +1,4 @@
-﻿
+
 
 using System.Runtime.CompilerServices;
 using HarmonyLib;
@@ -24,6 +24,13 @@ namespace Multibonk.Game.Patches
         {
             static bool Prefix()
             {
+                // Clear game state when returning to character selection
+                // This ensures a clean slate for each new game
+                GamePatchFlags.ClearGameState();
+                EnemyDataCache.Clear();
+                EnemyIdMapper.Clear();
+                MelonLogger.Msg("[MainMenu] Cleared game state for new game");
+
                 if (LobbyPatchFlags.IsHosting)
                     return true;
 
@@ -88,8 +95,21 @@ namespace Multibonk.Game.Patches
         {
             static bool Prefix()
             {
-                if (!LobbyPatchFlags.IsHosting && !GamePatchFlags.AllowStartMapCall)
+                // Only gate StartMap while actually in a multiplayer lobby.
+                // (Without the InMultiplayer check this also blocked single-player runs
+                // after a lobby closed - frozen player, no spawns.)
+                if (LobbyPatchFlags.InMultiplayer && !LobbyPatchFlags.IsHosting && !GamePatchFlags.AllowStartMapCall)
                     return false;
+
+                // Additional cleanup when map actually starts
+                // Ensures everything is reset before game begins
+                if (LobbyPatchFlags.IsHosting)
+                {
+                    GamePatchFlags.ClearGameState();
+                    EnemyDataCache.Clear();
+                    EnemyIdMapper.Clear();
+                    MelonLogger.Msg("[MapSelection] Host cleared game state before starting map");
+                }
 
                 GameEvents.TriggerConfirmMap();
 

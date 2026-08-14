@@ -1,4 +1,4 @@
-﻿using Il2Cpp;
+using Il2Cpp;
 using Il2CppRewired.Utils;
 using UnityEngine;
 
@@ -40,25 +40,131 @@ namespace Multibonk.Game
         /// <param name="rotation">Spawn rotation</param>
         public static void SpawnNetworkPlayer(ushort playerId, ECharacter character, Vector3 position, Quaternion rotation)
         {
-            var data = GamePatchFlags.CharacterData.Find(data => data.eCharacter == character);
+            try
+            {
+                DebugLogger.LogSpawn($"Starting spawn for player {playerId}, character: {character}");
 
-            var player = new GameObject("player-from-id-" + playerId.ToString());
-            player.transform.position = position;
-            player.transform.rotation = rotation;
+                // Check if character data is initialized
+                if (!GamePatchFlags.CharacterDataInitialized || GamePatchFlags.CharacterData == null || GamePatchFlags.CharacterData.Count == 0)
+                {
+                    DebugLogger.Error("Character data not initialized! Attempting to initialize...");
+                    GetCharacterDataFromMainMenu();
+                }
 
-            var rendererContainer = new GameObject("NetworkPlayer");
-            rendererContainer.transform.SetParent(player.transform);
+                var data = GamePatchFlags.CharacterData.Find(data => data.eCharacter == character);
+                if (data == null)
+                {
+                    DebugLogger.Error($"Could not find character data for {character}!");
+                    return;
+                }
 
-            var renderer = rendererContainer.AddComponent<PlayerRenderer>();
+                DebugLogger.LogSpawn($"Found character data for {character}");
 
-            var inv = new PlayerInventory(data);
-            renderer.SetCharacter(data, inv, position);
-            renderer.CreateMaterials(4);
+                // Check if player already exists
+                if (GamePatchFlags.PlayersCache.ContainsKey(playerId))
+                {
+                    DebugLogger.Warning($"Player {playerId} already exists! Removing old instance...");
+                    var oldPlayer = GamePatchFlags.PlayersCache[playerId];
+                    if (oldPlayer != null && oldPlayer.PlayerObject != null)
+                    {
+                        UnityEngine.Object.Destroy(oldPlayer.PlayerObject);
+                    }
+                    GamePatchFlags.PlayersCache.Remove(playerId);
+                }
 
-            rendererContainer.transform.localPosition = new Vector3(0, -(data.colliderHeight / 2), 0);
-            rendererContainer.transform.localRotation = Quaternion.identity;
+                var player = new GameObject("player-from-id-" + playerId.ToString());
+                player.transform.position = position;
+                player.transform.rotation = rotation;
 
-            GamePatchFlags.PlayersCache.Add(playerId, new SpawnedNetworkPlayer(player));
+                DebugLogger.LogSpawn($"Created GameObject at position ({position.x}, {position.y}, {position.z})");
+
+                var rendererContainer = new GameObject("NetworkPlayer");
+                rendererContainer.transform.SetParent(player.transform);
+
+                var renderer = rendererContainer.AddComponent<PlayerRenderer>();
+
+                // Network players don't need a functional inventory, just visual rendering
+                // Try to create inventory, but use null if it fails (visual-only mode)
+                PlayerInventory inv = null;
+                try
+                {
+                    DebugLogger.LogSpawn($"Attempting to create PlayerInventory with ignoreShopItems=true");
+                    inv = new PlayerInventory(data, ignoreShopItems: true);
+                    DebugLogger.LogSpawn($"PlayerInventory created successfully");
+                }
+                catch (Exception invEx)
+                {
+                    DebugLogger.Warning($"Failed to create PlayerInventory (will use visual-only mode): {invEx.Message}");
+                    DebugLogger.Warning($"Stack: {invEx.StackTrace}");
+                    inv = null;
+                }
+                
+                try
+                {
+                    DebugLogger.LogSpawn($"Setting character on renderer...");
+                    renderer.SetCharacter(data, inv, position);
+                    DebugLogger.LogSpawn($"Character set successfully");
+                }
+                catch (Exception setCharEx)
+                {
+                    DebugLogger.Error($"Failed to SetCharacter: {setCharEx.Message}");
+                    DebugLogger.Error($"Stack: {setCharEx.StackTrace}");
+                    throw;
+                }
+                
+                renderer.CreateMaterials(4);
+
+                rendererContainer.transform.localPosition = new Vector3(0, -(data.colliderHeight / 2), 0);
+                rendererContainer.transform.localRotation = Quaternion.identity;
+
+                GamePatchFlags.PlayersCache.Add(playerId, new SpawnedNetworkPlayer(player));
+
+                DebugLogger.LogSpawn($"Successfully spawned player {playerId}! Total players cached: {GamePatchFlags.PlayersCache.Count}");
+            }
+            catch (Exception ex)
+            {
+                DebugLogger.Error($"CRITICAL ERROR spawning player {playerId}: {ex.GetType().Name}");
+                DebugLogger.Error($"Message: {ex.Message}");
+                DebugLogger.Error($"Stack: {ex.StackTrace}");
+                if (ex.InnerException != null)
+                {
+                    DebugLogger.Error($"Inner: {ex.InnerException.Message}");
+                }
+            }
+        }
+
+        /// <summary>
+        /// Cleanup all network players when starting a new game
+        /// </summary>
+        public static void CleanupAllNetworkPlayers()
+        {
+            try
+            {
+                DebugLogger.Log($"Cleaning up {GamePatchFlags.PlayersCache.Count} network players...");
+                
+                foreach (var kvp in GamePatchFlags.PlayersCache.ToList())
+                {
+                    try
+                    {
+                        if (kvp.Value != null && kvp.Value.PlayerObject != null)
+                        {
+                            DebugLogger.Log($"Destroying network player {kvp.Key}");
+                            UnityEngine.Object.Destroy(kvp.Value.PlayerObject);
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        DebugLogger.Warning($"Error destroying player {kvp.Key}: {ex.Message}");
+                    }
+                }
+                
+                GamePatchFlags.PlayersCache.Clear();
+                DebugLogger.Log("Network players cleanup complete");
+            }
+            catch (Exception ex)
+            {
+                DebugLogger.Error($"Error during cleanup: {ex.Message}");
+            }
         }
     }
 

@@ -1,4 +1,4 @@
-﻿using Multibonk.Networking.Comms.Packet.Base.Multibonk.Networking.Comms;
+using Multibonk.Networking.Comms.Packet.Base.Multibonk.Networking.Comms;
 
 namespace Multibonk.Networking.Comms.Base.Packet
 {
@@ -16,4 +16,6 @@ namespace Multibonk.Networking.Comms.Base.Packet
             Message.WriteByte(Id);
         }
     }
+
+    // NOTE: UnpauseGamePacket / SendUnpauseGamePacket live in UnpauseGamePacket.cs
 }

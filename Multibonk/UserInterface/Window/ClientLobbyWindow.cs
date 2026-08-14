@@ -1,4 +1,3 @@
-﻿using MelonLoader;
 using Multibonk.Networking.Lobby;
 using UnityEngine;
 
@@ -8,32 +7,43 @@ namespace Multibonk.UserInterface.Window
     {
         private LobbyContext lobby;
         public event Action OnLeaveLobby;
+        public event Action OnSteamOverlayClicked;
+        public event Action OnOptionsClicked;
 
-        public ClientLobbyWindow(LobbyContext lobby) : base(new Rect(50, 50, 300, 200)) 
+        private bool steamOverlayAvailable = false;
+        private string steamTunnelStatus = string.Empty;
+
+        public ClientLobbyWindow(LobbyContext lobby) : base(new Rect(50, 50, 360, 360))
         {
             this.lobby = lobby;
         }
 
         protected override void RenderWindow(Rect rect)
         {
-            GUILayout.BeginArea(rect, GUI.skin.window);
-            GUI.Box(new Rect(0, 0, rect.width, rect.height), GUIContent.none, GUI.skin.window);
+            CustomStyles.DrawWindowBackground(rect, "LOBBY");
 
-            GUILayout.Label("Client Lobby (Hide with F5)", new GUIStyle(GUI.skin.label) { normal = { textColor = Color.white } });
-            GUILayout.Label("Connected Players:", new GUIStyle(GUI.skin.label) { normal = { textColor = Color.white } });
+            GUILayout.BeginArea(new Rect(
+                rect.x + CustomStyles.Pad,
+                rect.y + CustomStyles.TitleBarHeight + 10,
+                rect.width - CustomStyles.Pad * 2,
+                rect.height - CustomStyles.TitleBarHeight - 10 - CustomStyles.Pad));
 
-            foreach (var player in lobby.GetPlayers())
-                GUILayout.Label($"{player.Name} - {player.Ping}ms - {player.SelectedCharacter}", new GUIStyle(GUI.skin.label) { normal = { textColor = Color.white } });
+            GUILayout.Label("Press F5 to hide / show this menu", CustomStyles.SubtleStyle);
+            CustomStyles.Space(8);
 
-            if (GUILayout.Button("Leave Lobby")) LeaveLobby();
+            LobbyWindowShared.DrawPlayerList(lobby);
+
+            GUILayout.FlexibleSpace();
+
+            LobbyWindowShared.DrawFooterButtons(
+                steamOverlayAvailable, steamTunnelStatus,
+                OnOptionsClicked, OnSteamOverlayClicked,
+                "Leave Lobby", () => OnLeaveLobby?.Invoke());
 
             GUILayout.EndArea();
         }
 
-        private void LeaveLobby()
-        {
-            OnLeaveLobby?.Invoke();
-        }
+        public void SetSteamOverlayAvailability(bool available) => steamOverlayAvailable = available;
+        public void SetSteamTunnelStatus(string status) => steamTunnelStatus = status;
     }
-
 }

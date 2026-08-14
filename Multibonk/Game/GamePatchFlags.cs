@@ -1,4 +1,4 @@
-﻿using Il2Cpp;
+using Il2Cpp;
 using UnityEngine;
 
 namespace Multibonk.Game
@@ -19,5 +19,27 @@ namespace Multibonk.Game
 
         public static Vector3 LastPlayerPosition { get; set; }
         public static Quaternion LastPlayerRotation { get; set; }
+
+        public static GameplayRulesSnapshot GameplayRules { get; private set; } = GameplayRulesSnapshot.FromPreferences();
+
+        public static void SetGameplayRules(GameplayRulesSnapshot snapshot)
+        {
+            GameplayRules = snapshot;
+        }
+
+        /// <summary>
+        /// Clears all game state when starting a new game
+        /// Call this when returning to character selection or starting a new run
+        /// </summary>
+        public static void ClearGameState()
+        {
+            PlayersCache.Clear();
+            Seed = _rng.Next(int.MinValue, int.MaxValue);
+            AllowStartMapCall = false;
+            LastPlayerPosition = Vector3.zero;
+            LastPlayerRotation = Quaternion.identity;
+            
+            MelonLoader.MelonLogger.Msg("[GamePatchFlags] Cleared game state for new game");
+        }
     }
 }
